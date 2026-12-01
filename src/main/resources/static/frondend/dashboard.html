@@ -4,227 +4,150 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Grocery Admin Dashboard</title>
-  <!-- Bootstrap 5 CSS -->
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body { background-color: #f4f6f9; }
+    .stat-card h3 { font-weight: 700; }
+    .table-danger { background-color: #f8d7da !important; }
+  </style>
 </head>
-<body class="bg-light">
+<body>
 
-<!-- Navigation Bar -->
-<nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm mb-4">
-  <div class="container">
-    <a class="navbar-brand fw-bold" href="#">🛒 Grocery Admin Dashboard</a>
-    <div class="d-flex">
-      <a href="login.html" class="btn btn-outline-light btn-sm">Logout</a>
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark sticky-top">
+  <div class="container-fluid">
+    <a class="navbar-brand" href="#">🛒 Grocery Admin Dashboard</a>
+    <div class="d-flex gap-2">
+      <a href="pos.html" class="btn btn-success fw-bold">🧾 Open POS Billing</a>
+      <button class="btn btn-outline-light btn-sm" onclick="refreshDashboard()">🔄 Refresh</button>
     </div>
   </div>
 </nav>
 
-<div class="container">
+<div class="container py-4">
+  <div class="row g-3 mb-4">
+    <div class="col-md-3">
+      <div class="card p-3 shadow-sm bg-white stat-card">
+        <div class="text-muted small fw-bold">TOTAL ORDERS</div>
+        <h3 id="totalOrdersCount" class="text-dark">0</h3>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card p-3 shadow-sm bg-white stat-card">
+        <div class="text-muted small fw-bold">DAILY REVENUE</div>
+        <h3 id="dailyRevenueAmount" class="text-success">Rs. 0.00</h3>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card p-3 shadow-sm bg-white stat-card">
+        <div class="text-muted small fw-bold">DAILY PROFIT</div>
+        <h3 id="dailyProfitAmount" class="text-primary">Rs. 0.00</h3>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card p-3 shadow-sm bg-white stat-card">
+        <div class="text-muted small fw-bold">DAILY COST</div>
+        <h3 id="dailyCostAmount" class="text-danger">Rs. 0.00</h3>
+      </div>
+    </div>
+  </div>
 
-  <!-- Analytics Cards (Orders, Revenue, Profit) -->
-  <div class="row mb-4">
-    <div class="col-md-4">
-      <div class="card text-white bg-primary shadow-sm border-0">
+  <div class="row g-4 mb-4">
+    <div class="col-lg-4">
+      <div class="card h-100 shadow-sm">
+        <div class="card-header bg-primary text-white fw-bold">📁 Add New Category</div>
         <div class="card-body">
-          <h5 class="card-title">Total Orders</h5>
-          <h3 id="totalOrdersCount">0</h3>
+          <div class="mb-3">
+            <label class="form-label">Category Name</label>
+            <input type="text" id="newCategoryName" class="form-control">
+          </div>
+          <button class="btn btn-primary w-100 fw-bold" onclick="saveCategory()">💾 Save Category</button>
         </div>
       </div>
     </div>
-    <div class="col-md-4">
-      <div class="card text-white bg-success shadow-sm border-0">
+    <div class="col-lg-8">
+      <div class="card h-100 shadow-sm">
+        <div class="card-header bg-success text-white fw-bold">📦 Add New Product</div>
         <div class="card-body">
-          <h5 class="card-title">Total Revenue (Rs.)</h5>
-          <h3 id="totalRevenueAmount">0.00</h3>
-        </div>
-      </div>
-    </div>
-    <div class="col-md-4">
-      <div class="card text-white bg-warning shadow-sm border-0 text-dark">
-        <div class="card-body">
-          <h5 class="card-title">Total Profit (Rs.)</h5>
-          <h3 id="totalProfitAmount">0.00</h3>
+          <form id="productForm">
+            <div class="row g-3">
+              <div class="col-md-6"><label class="form-label">Product Name</label><input type="text" id="productName" class="form-control" required></div>
+              <div class="col-md-6"><label class="form-label">Category</label><select id="productCategory" class="form-select" required><option value="">-- Select Category --</option></select></div>
+              <div class="col-md-3"><label class="form-label">Weight (kg/units)</label><input type="number" step="0.01" id="productWeight" class="form-control" required></div>
+              <div class="col-md-3"><label class="form-label">Cost Price (Rs.)</label><input type="number" step="0.01" id="buyingPrice" class="form-control" required></div>
+              <div class="col-md-3"><label class="form-label">Selling Price (Rs.)</label><input type="number" step="0.01" id="sellingPrice" class="form-control" required></div>
+              <div class="col-md-3"><label class="form-label">Stock Qty</label><input type="number" id="stockQuantity" class="form-control" required></div>
+              <div class="col-12 text-end"><button type="button" class="btn btn-success fw-bold px-4" onclick="saveProduct()">➕ Save Product</button></div>
+            </div>
+          </form>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Monthly Analytics Section -->
-  <div class="row mb-4">
-    <div class="col-12">
-      <h4 class="fw-bold mb-3 text-dark">📅 Monthly Summary (මාසික සාරාංශය)</h4>
-    </div>
-    <div class="col-md-4">
-      <div class="card bg-info text-dark shadow-sm border-0">
-        <div class="card-body">
-          <h6 class="card-title">Monthly Revenue (මාසික ආදායම)</h6>
-          <h4 id="monthlyRevenueAmount" class="fw-bold">Rs. 0.00</h4>
-        </div>
-      </div>
-    </div>
-    <div class="col-md-4">
-      <div class="card bg-secondary text-white shadow-sm border-0">
-        <div class="card-body">
-          <h6 class="card-title">Monthly Cost (මාසික වියදම/වියපැහැදම්)</h6>
-          <h4 id="monthlyCostAmount" class="fw-bold">Rs. 0.00</h4>
-        </div>
-      </div>
-    </div>
-    <div class="col-md-4">
-      <div class="card bg-success text-white shadow-sm border-0">
-        <div class="card-body">
-          <h6 class="card-title">Monthly Net Profit (මාසික ශුද්ධ ලාභය)</h6>
-          <h4 id="monthlyProfitAmount" class="fw-bold">Rs. 0.00</h4>
-        </div>
-      </div>
-    </div>
-  </div>
-
-
-  <!-- Add Product Form Section -->
-  <div class="card shadow-sm border-0 mb-4">
-    <div class="card-body p-4">
-      <h4 class="card-title fw-bold text-secondary mb-3">Add New Product</h4>
-      <form id="productForm">
-        <div class="row">
-          <div class="col-md-4 mb-3">
-            <label for="productName" class="form-label">Product Name</label>
-            <input type="text" class="form-control" id="productName" required placeholder="උදා: කැකුළු හාල්">
-          </div>
-          <div class="col-md-4 mb-3">
-            <label for="productCategory" class="form-label">Category</label>
-            <select class="form-select" id="productCategory" required>
-              <option value="">Select Category</option>
-            </select>
-          </div>
-          <div class="col-md-2 mb-3">
-            <label for="productWeight" class="form-label">Weight (kg/g)</label>
-            <input type="number" step="any" class="form-control" id="productWeight" required placeholder="1.0">
-          </div>
-          <div class="col-md-2 mb-3">
-            <label for="productCostPrice" class="form-label">Cost Price (Rs.)</label>
-            <input type="number" step="any" class="form-control" id="productCostPrice" required placeholder="200.00">
-          </div>
-          <div class="col-md-2 mb-3">
-            <label for="productSellingPrice" class="form-label">Selling Price (Rs.)</label>
-            <input type="number" step="any" class="form-control" id="productSellingPrice" required placeholder="250.00">
-          </div>
-          <div class="col-md-2 mb-3">
-            <label for="productStock" class="form-label">Stock Quantity</label>
-            <input type="number" class="form-control" id="productStock" required placeholder="50">
-          </div>
-        </div>
-        <button type="submit" class="btn btn-success fw-bold px-4">Save Product</button>
-      </form>
-    </div>
-  </div>
-  <!-- Add Category Card -->
-  <div class="card shadow-sm border-0 mb-3">
-    <div class="card-header bg-secondary text-white fw-bold">➕ Add New Category</div>
+  <div class="card shadow-sm mb-4">
+    <div class="card-header bg-secondary text-white fw-bold">📋 Products Inventory</div>
     <div class="card-body">
-      <div class="input-group">
-        <input type="text" id="newCategoryName" class="form-control" placeholder="Category Name (e.g. Beverages)">
-        <button class="btn btn-dark" onclick="saveCategory()">Save Category</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Search & Category Filter Section -->
-  <div class="row mb-4">
-    <div class="col-md-6 mb-2 mb-md-0">
-      <input type="text" class="form-control" id="searchInput" placeholder="🔍 Search products by name..." onkeyup="filterProducts()">
-    </div>
-    <div class="col-md-6">
-      <select class="form-select" id="filterCategorySelect" onchange="filterProducts()">
-        <option value="">All Categories (සියලුම වර්ග)</option>
-      </select>
-    </div>
-  </div>
-
-
-  <!-- Available Products Section -->
-
-  <div class="mb-5">
-    <h3 class="fw-bold mb-4 text-dark">Available Grocery Products</h3>
-    <div class="row" id="productList">
-      <!-- Products will be loaded dynamically -->
-    </div>
-  </div>
-
-  <!-- Order History Section -->
-  <div class="card shadow-sm border-0 mb-5">
-    <div class="card-body p-4">
-      <h3 class="fw-bold mb-3 text-dark">📜 Order History (විකුණුම් ඉතිහාසය)</h3>
       <div class="table-responsive">
-        <table class="table table-striped table-hover align-middle">
-          <table class="table table-striped table-hover align-middle">
-            <thead class="table-primary">
-            <tr>
-              <th>Order ID</th>
-              <th>Total Price (Rs.)</th>
-              <th>Total Profit (Rs.)</th>
-              <th>Action</th>
-            </tr>
-            </thead>
-            <tbody id="orderTableBody">
-            <!-- Orders will be loaded dynamically -->
-            </tbody>
-          </table>
+        <table class="table table-hover align-middle">
+          <thead class="table-light">
+          <tr><th>ID</th><th>Product Name</th><th>Category</th><th>Weight</th><th>Cost Price</th><th>Selling Price</th><th>Stock</th><th>Action</th></tr>
+          </thead>
+          <tbody id="productTableBody"><tr><td colspan="8" class="text-center">Loading products...</td></tr></tbody>
         </table>
       </div>
     </div>
   </div>
 
-
-</div>
-
-<!-- Edit Product Modal -->
-<div class="modal fade" id="editProductModal" tabindex="-1" aria-labelledby="editProductModalLabel" aria-hidden="true">
-  <div class="modal-dialog">
-    <div class="modal-content">
-      <div class="modal-header bg-primary text-white">
-        <h5 class="modal-title" id="editProductModalLabel">Edit Product</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-      </div>
-      <div class="modal-body">
-        <form id="editProductForm">
-          <input type="hidden" id="editProductId">
-          <div class="mb-3">
-            <label class="form-label fw-bold">Product Name</label>
-            <input type="text" class="form-control" id="editProductName" required>
-          </div>
-          <div class="mb-3">
-            <label class="form-label fw-bold">Weight (kg/g)</label>
-            <input type="number" step="any" class="form-control" id="editProductWeight" required>
-          </div>
-          <div class="mb-3">
-            <label class="form-label fw-bold">Category</label>
-            <select class="form-select" id="editProductCategory" required>
-              <option value="">Select Category</option>
-            </select>
-          </div>
-          <div class="mb-3">
-            <label class="form-label fw-bold">Cost Price (Rs.)</label>
-            <input type="number" step="any" class="form-control" id="editProductCostPrice" required>
-          </div>
-          <div class="mb-3">
-            <label class="form-label fw-bold">Selling Price (Rs.)</label>
-            <input type="number" step="any" class="form-control" id="editProductSellingPrice" required>
-          </div>
-          <div class="mb-3">
-            <label class="form-label fw-bold">Stock Quantity</label>
-            <input type="number" class="form-control" id="editProductStockQuantity" required>
-          </div>
-          <button type="submit" class="btn btn-success w-100 fw-bold">Update Product</button>
-        </form>
+  <div class="card shadow-sm">
+    <div class="card-header bg-dark text-white fw-bold d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <span>📜 Order History</span>
+      <input type="text" id="orderSearchInput" class="form-control form-control-sm w-auto" placeholder="Search ID or Customer..." onkeyup="filterOrders()">
+    </div>
+    <div class="card-body">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle">
+          <thead class="table-light">
+          <tr><th>Order ID</th><th>Customer Name</th><th>Date & Time</th><th>Total Price</th><th>Total Profit</th><th>Action</th></tr>
+          </thead>
+          <tbody id="orderHistoryTableBody"><tr><td colspan="6" class="text-center">Loading orders...</td></tr></tbody>
+        </table>
       </div>
     </div>
   </div>
 </div>
 
-<!-- Bootstrap JS Bundle -->
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-<!-- External JavaScript File -->
+<div class="modal fade" id="editProductModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header bg-warning text-dark"><h5 class="modal-title fw-bold">✏️ Edit Product</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <input type="hidden" id="editProductId">
+        <div class="mb-3"><label class="form-label">Product Name</label><input type="text" id="editProductName" class="form-control" required></div>
+        <div class="mb-3"><label class="form-label">Category</label><select id="editProductCategory" class="form-select" required></select></div>
+        <div class="mb-3"><label class="form-label">Weight</label><input type="number" step="0.01" id="editProductWeight" class="form-control" required></div>
+        <div class="row g-2">
+          <div class="col-6 mb-3"><label class="form-label">Cost Price</label><input type="number" step="0.01" id="editBuyingPrice" class="form-control" required></div>
+          <div class="col-6 mb-3"><label class="form-label">Selling Price</label><input type="number" step="0.01" id="editSellingPrice" class="form-control" required></div>
+        </div>
+        <div class="mb-3"><label class="form-label">Stock Quantity</label><input type="number" id="editStockQuantity" class="form-control" required></div>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button><button type="button" class="btn btn-warning fw-bold" onclick="updateProduct()">💾 Update Product</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="orderDetailsModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header bg-primary text-white"><h5 class="modal-title fw-bold">🧾 Bill Copy / Order Details</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body" id="orderModalBody"></div>
+      <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="dashboard.js"></script>
 </body>
 </html>
+

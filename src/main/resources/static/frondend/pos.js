@@ -1,333 +1,226 @@
+const API_BASE = 'http://localhost:8081/api';
 let cart = [];
-let availableProducts = [];
+let products = [];
 
-document.addEventListener("DOMContentLoaded", function() {
+document.addEventListener("DOMContentLoaded", function () {
     loadPosProducts();
-    loadPosCategories();
 });
 
-// Load products for POS grid
 function loadPosProducts() {
-    fetch('http://localhost:8081/api/products')
-        .then(response => response.json())
-        .then(products => {
-            availableProducts = products;
-            displayPosProducts(products);
+    fetch(`${API_BASE}/products`)
+        .then(res => res.json())
+        .then(data => {
+            products = data;
+            renderPosGrid(products);
         })
-        .catch(error => console.error('Error loading products:', error));
+        .catch(err => console.error('Error loading POS products:', err));
 }
 
-// Display products as clickable cards
-function displayPosProducts(products) {
-    const gridDiv = document.getElementById('posProductGrid');
-    gridDiv.innerHTML = '';
+function renderPosGrid(prodList) {
+    const grid = document.getElementById('posProductGrid');
+    if(!grid) return;
+    grid.innerHTML = '';
 
-    if (products.length === 0) {
-        gridDiv.innerHTML = '<p class="text-muted text-center py-4">No products found.</p>';
+    if(prodList.length === 0) {
+        grid.innerHTML = '<p class="text-muted">No products available.</p>';
         return;
     }
 
-    products.forEach(product => {
-        let stockBadge = product.stockQuantity <= 5 ? 'bg-danger' : 'bg-success';
+    prodList.forEach(p => {
+        const stockBadge = p.stockQuantity <= 5 ?
+            `<span class="badge bg-danger">Low Stock: ${p.stockQuantity}</span>` :
+            `<span class="badge bg-info text-dark">Stock: ${p.stockQuantity}</span>`;
 
-        const card = `
-<div class="col-md-4 mb-3">
-<div class="card h-100 shadow-sm product-item-card border" onclick="addToCart(${product.id})">
-<div class="card-body p-3">
-<h6 class="card-title text-primary fw-bold mb-1">${product.name}</h6>
-<p class="card-text text-muted small mb-1">Weight: ${product.weight}</p>
-<div class="d-flex justify-content-between align-items-center mt-2">
-<span class="fw-bold text-success">Rs. ${product.sellingPrice}</span>
-<span class="badge ${stockBadge}">Stock: ${product.stockQuantity}</span>
-</div>
+        grid.innerHTML += `
+<div class="col-md-6">
+<div class="card h-100 shadow-sm">
+<div class="card-body">
+<h6 class="card-title fw-bold">${p.name}</h6>
+<p class="card-text text-success fw-bold mb-1">Rs. ${parseFloat(p.sellingPrice).toFixed(2)}</p>
+<div>${stockBadge}</div>
+<button class="btn btn-sm btn-primary mt-2 w-100" onclick="addToCart(${p.id})">Add to Cart</button>
 </div>
 </div>
 </div>
 `;
-        gridDiv.innerHTML += card;
     });
 }
 
-// Load categories for filter dropdown
-function loadPosCategories() {
-    fetch('http://localhost:8081/api/categories')
-        .then(response => response.json())
-        .then(categories => {
-            const select = document.getElementById('posCategoryFilter');
-            select.innerHTML = '<option value="">All Categories</option>';
-            categories.forEach(cat => {
-                select.innerHTML += `<option value="${cat.id}">${cat.name}</option>`;
-            });
-        })
-        .catch(error => console.error('Error loading categories:', error));
-}
-
-// Filter POS products by name and category
 function filterPosProducts() {
-    const search = document.getElementById('posSearchInput').value.toLowerCase();
-    const categoryId = document.getElementById('posCategoryFilter').value;
-
-    const filtered = availableProducts.filter(product => {
-        const matchesName = product.name.toLowerCase().includes(search);
-        const matchesCat = categoryId === "" || (product.category && product.category.id == categoryId);
-        return matchesName && matchesCat;
-    });
-
-    displayPosProducts(filtered);
+    const query = document.getElementById('posSearchInput').value.toLowerCase();
+    const filtered = products.filter(p => p.name.toLowerCase().includes(query));
+    renderPosGrid(filtered);
 }
 
-// Add item to cart
 function addToCart(productId) {
-    const product = availableProducts.find(p => p.id === productId);
-    if (!product) return;
+    const product = products.find(p => p.id === productId);
+    if(!product) return;
 
-    if (product.stockQuantity <= 0) {
-        alert("Sorry, this product is out of stock!");
+    if(product.stockQuantity <= 0) {
+        alert("Sorry, this item is out of stock!");
         return;
     }
 
-    const existingItem = cart.find(item => item.id === productId);
-    if (existingItem) {
-        if (existingItem.quantity < product.stockQuantity) {
-            existingItem.quantity++;
+    const existingIndex = cart.findIndex(item => item.product.id === productId);
+
+    if(existingIndex > -1){
+        if(cart[existingIndex].quantity < product.stockQuantity){
+            cart[existingIndex].quantity += 1;
         } else {
-            alert("Reached maximum available stock quantity!");
+            alert("Cannot add more, limited stock available!");
         }
     } else {
-        cart.push({
-            id: product.id,
-            name: product.name,
-            sellingPrice: product.sellingPrice,
-            costPrice: product.costPrice,
-            quantity: 1,
-            maxStock: product.stockQuantity
-        });
+        cart.push({ product: product, quantity: 1 });
     }
 
-    updateCartUI();
+    renderCart();
 }
 
-// Update Cart Table and Totals
-function updateCartUI() {
-    const tbody = document.getElementById('cartTableBody');
-    tbody.innerHTML = '';
-
-    if (cart.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-3">No items added to bill yet.</td></tr>';
-        document.getElementById('billTotalItems').innerText = '0';
-        document.getElementById('billGrandTotal').innerText = 'Rs. 0.00';
-        return;
-    }
-
-    let totalItems = 0;
-    let grandTotal = 0;
-
-    cart.forEach((item, index) => {
-        let itemTotal = item.sellingPrice * item.quantity;
-        totalItems += item.quantity;
-        grandTotal += itemTotal;
-
-        tbody.innerHTML += `
-<tr>
-<td>${item.name}</td>
-<td>
-<input type="number" class="form-control form-control-sm text-center" value="${item.quantity}" min="1" max="${item.maxStock}" onchange="updateQuantity(${index}, this.value)">
-</td>
-<td>Rs. ${item.sellingPrice}</td>
-<td>Rs. ${itemTotal.toFixed(2)}</td>
-<td>
-<button class="btn btn-sm btn-outline-danger p-0 px-1" onclick="removeFromCart(${index})">❌</button>
-</td>
-</tr>
-`;
-    });
-
-    document.getElementById('billTotalItems').innerText = totalItems;
-    document.getElementById('billGrandTotal').innerText = 'Rs. ' + grandTotal.toFixed(2);
-    calculateBalance();
-}
-
-// Update item quantity from input
-function updateQuantity(index, val) {
-    let newQty = parseInt(val);
-    if (isNaN(newQty) || newQty <= 0) newQty = 1;
-
-    if (newQty > cart[index].maxStock) {
-        alert("Exceeds available stock!");
-        newQty = cart[index].maxStock;
-    }
-
-    cart[index].quantity = newQty;
-    updateCartUI();
-}
-
-// Remove item from cart
 function removeFromCart(index) {
     cart.splice(index, 1);
-    updateCartUI();
+    renderCart();
 }
 
-// Clear whole cart
-function clearCart() {
-    cart = [];
-    updateCartUI();
-    document.getElementById('cashGivenInput').value = '';
-    document.getElementById('balanceOutput').value = 'Rs. 0.00';
-}
+function updateQuantity(index, newQty) {
+    const qty = parseInt(newQty);
+    if(isNaN(qty) || qty <= 0) {
+        removeFromCart(index);
+        return;
+    }
 
-// Calculate Balance
-function calculateBalance() {
-    const grandTotalStr = document.getElementById('billGrandTotal').innerText.replace('Rs. ', '');
-    const grandTotal = parseFloat(grandTotalStr) || 0;
-    const cashGiven = parseFloat(document.getElementById('cashGivenInput').value) || 0;
-
-    const balance = cashGiven - grandTotal;
-    const balanceField = document.getElementById('balanceOutput');
-
-    if (balance >= 0) {
-        balanceField.value = 'Rs. ' + balance.toFixed(2);
-        balanceField.classList.remove('text-danger');
-        balanceField.classList.add('text-primary');
+    if(qty <= cart[index].product.stockQuantity){
+        cart[index].quantity = qty;
     } else {
-        balanceField.value = 'Insufficient (මුදල් මදි)';
-        balanceField.classList.remove('text-primary');
-        balanceField.classList.add('text-danger');
+        alert("Requested quantity exceeds available stock!");
+        cart[index].quantity = cart[index].product.stockQuantity;
     }
+    renderCart();
 }
 
-// Process Checkout & Save Order to Database
-function processCheckout() {
-    if (cart.length === 0) {
-        alert("Cart is empty! Please add products to bill.");
-        return;
-    }
-
-    let totalPrice = 0;
-    let totalCost = 0;
-
-    cart.forEach(item => {
-        totalPrice += item.sellingPrice * item.quantity;
-        totalCost += item.costPrice * item.quantity;
-    });
-
-    const customerName = document.getElementById('customerNameInput').value.trim() || "Walk-in Customer";
-
-    const orderData = {
-        customerName: customerName,
-        totalPrice: totalPrice,
-        totalCost: totalCost,
-        totalProfit: totalPrice - totalCost
-    };
-
-// 1. Save Order to Backend
-    fetch('http://localhost:8081/api/orders', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(orderData)
-    })
-        .then(response => {
-            if (!response.ok) throw new Error('Failed to complete order');
-            return response.json();
-        })
-        .then(savedOrder => {
-// 2. Reduce Stock for each item in cart
-            let stockUpdatePromises = cart.map(item => {
-                const product = availableProducts.find(p => p.id === item.id);
-                const newStock = product.stockQuantity - item.quantity;
-
-                const updatedProduct = {
-                    name: product.name,
-                    weight: product.weight,
-                    costPrice: product.costPrice,
-                    sellingPrice: product.sellingPrice,
-                    stockQuantity: newStock,
-                    category: product.category ? { id: product.category.id } : null
-                };
-
-                return fetch(`http://localhost:8081/api/products/${product.id}`, {
-                    method: 'PUT',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(updatedProduct)
-                });
-            });
-
-            return Promise.all(stockUpdatePromises);
-        })
-        .then(() => {
-            alert("Bill completed successfully! Stock updated.");
-            clearCart();
-            loadPosProducts(); // Refresh stock in POS view
-        })
-        .catch(error => {
-            console.error('Checkout error:', error);
-            alert("Failed to complete checkout.");
-        });
-}
-// Print Thermal Receipt Function
-function printReceiptOnly() {
-    if (cart.length === 0) {
-        alert("Cart is empty! Nothing to print.");
-        return;
-    }
-    prepareReceiptData();
-    window.print();
-}
-
-// Prepare Data inside Thermal Receipt Template
-function prepareReceiptData() {
-    const tbody = document.getElementById('recTableBody');
+function renderCart() {
+    const tbody = document.getElementById('cartTableBody');
+    if(!tbody) return;
     tbody.innerHTML = '';
 
-    let grandTotal = 0;
-    cart.forEach(item => {
-        let itemTotal = item.sellingPrice * item.quantity;
-        grandTotal += itemTotal;
+    if(cart.length === 0){
+        tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">Cart is empty</td></tr>';
+        document.getElementById('cartTotalDisplay').innerText = "Rs. 0.00";
+        return;
+    }
+
+    let total = 0;
+    cart.forEach((item, index) => {
+        const subtotal = item.product.sellingPrice * item.quantity;
+        total += subtotal;
+
         tbody.innerHTML += `
 <tr>
-<td style="text-align: left;">${item.name}</td>
-<td style="text-align: center;">${item.quantity}</td>
-<td style="text-align: right;">${itemTotal.toFixed(2)}</td>
+<td>${item.product.name}</td>
+<td>Rs. ${parseFloat(item.product.sellingPrice).toFixed(2)}</td>
+<td>
+<input type="number" class="form-control form-control-sm" value="${item.quantity}" min="1" max="${item.product.stockQuantity}" onchange="updateQuantity(${index}, this.value)">
+</td>
+<td>Rs. ${subtotal.toFixed(2)}</td>
+<td><button class="btn btn-sm btn-danger" onclick="removeFromCart(${index})">X</button></td>
 </tr>
 `;
     });
 
-    const cashGiven = parseFloat(document.getElementById('cashGivenInput').value) || 0;
-    const balance = cashGiven - grandTotal;
-
-    document.getElementById('recReceiptNo').innerText = 'Inv: #' + Math.floor(1000 + Math.random() * 9000);
-    document.getElementById('recDate').innerText = 'Date: ' + new Date().toLocaleString();
-    document.getElementById('recCustomer').innerText = 'Customer: ' + (document.getElementById('customerNameInput').value || 'Walk-in Customer');
-    document.getElementById('recGrandTotal').innerText = 'Rs. ' + grandTotal.toFixed(2);
-    document.getElementById('recCashGiven').innerText = 'Rs. ' + cashGiven.toFixed(2);
-    document.getElementById('recBalance').innerText = 'Rs. ' + balance.toFixed(2);
+    document.getElementById('cartTotalDisplay').innerText = "Rs. " + total.toFixed(2);
 }
 
-// Share Bill via WhatsApp
-function shareOnWhatsApp() {
-    if (cart.length === 0) {
-        alert("Cart is empty! No bill to share.");
+function clearCart() {
+    cart = [];
+    renderCart();
+}
+
+function prepareReceiptPreview() {
+    if(cart.length === 0) {
+        alert("Cart is empty. Add items first!");
         return;
     }
 
-    let customerName = document.getElementById('customerNameInput').value || "Walk-in Customer";
-    let grandTotal = 0;
+    const custName = document.getElementById('customerNameInput').value.trim() || 'Walk-in Customer';
+    const billNo = Math.floor(1000 + Math.random() * 9000);
+    const dateStr = new Date().toLocaleString();
 
-    let message = `🛒 *WIJENAYAKE STORES - BILL* 🛒\n`;
-    message += `👤 Customer: ${customerName}\n`;
-    message += `📅 Date: ${new Date().toLocaleString()}\n`;
-    message += `--------------------------------\n`;
+    document.getElementById('recBillNo').innerText = billNo;
+    document.getElementById('recDate').innerText = dateStr;
+    document.getElementById('recCustomer').innerText = custName;
 
-    cart.forEach((item, index) => {
-        let itemTotal = item.sellingPrice * item.quantity;
-        grandTotal += itemTotal;
-        message += `${index + 1}. ${item.name} x ${item.quantity} = Rs. ${itemTotal.toFixed(2)}\n`;
+    const itemsContainer = document.getElementById('recItems');
+    itemsContainer.innerHTML = '';
+
+    let totalAmount = 0;
+    let totalCost = 0;
+    let totalProfit = 0;
+
+    let orderItemsPayload = [];
+
+    cart.forEach(item => {
+        const lineTotal = item.product.sellingPrice * item.quantity;
+        const lineCost = (item.product.buyingPrice || 0) * item.quantity;
+        const lineProfit = lineTotal - lineCost;
+
+        totalAmount += lineTotal;
+        totalCost += lineCost;
+        totalProfit += lineProfit;
+
+        orderItemsPayload.push({
+            product: { id: item.product.id },
+            productName: item.product.name,
+            quantity: item.quantity,
+            price: item.product.sellingPrice,
+            subtotal: lineTotal
+        });
+
+        itemsContainer.innerHTML += `
+<tr>
+<td class="qty">${item.quantity}x</td>
+<td class="desc">${item.product.name}</td>
+<td class="price">Rs. ${lineTotal.toFixed(2)}</td>
+</tr>
+`;
     });
 
-    message += `--------------------------------\n`;
-    message += `💰 *Grand Total: Rs. ${grandTotal.toFixed(2)}*\n`;
-    message += `🙏 Thank you for shopping with us!\n`;
+    document.getElementById('recSubtotal').innerText = totalAmount.toFixed(2);
+    document.getElementById('recTotal').innerText = totalAmount.toFixed(2);
 
-    const encodedMessage = encodeURIComponent(message);
-// Opens WhatsApp Web or App with pre-filled message
-    window.open(`https://wa.me/?text=${encodedMessage}`, '_blank');
+    const orderPayload = {
+        customerName: custName,
+        totalCost: totalCost,
+        totalPrice: totalAmount,
+        totalProfit: totalProfit,
+        orderItems: orderItemsPayload
+    };
+
+    saveOrderToBackend(orderPayload);
 }
+
+function saveOrderToBackend(orderPayload) {
+    fetch(`${API_BASE}/orders`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(orderPayload)
+    })
+        .then(res => {
+            if(!res.ok) throw new Error("Failed to save order");
+            return res.json();
+        })
+        .then(savedOrder => {
+            console.log("Order saved successfully:", savedOrder);
+            alert("Bill generated and saved!");
+        })
+        .catch(err => {
+            console.error("Error saving order:", err);
+            alert("Could not save order to database.");
+        });
+}
+
+function printReceipt() {
+    prepareReceiptPreview();
+    setTimeout(() => {
+        window.print();
+    }, 500);
+}
+

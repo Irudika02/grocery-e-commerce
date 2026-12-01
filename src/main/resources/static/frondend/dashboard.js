@@ -1,366 +1,249 @@
-document.addEventListener("DOMContentLoaded", function() {
-    loadProducts();
-    loadCategories(); // Categories ටික Dropdown එකට load කරගැනීමට
-    loadDashboardAnalytics();
-    loadOrderHistory(); // Order History එක load කරගැනීමට
-    loadMonthlyAnalytics();
+const API_BASE = 'http://localhost:8081/api';
+let allOrders = [];
+let allProducts = [];
 
-// Handle Add Product Form
-    const productForm = document.getElementById('productForm');
-    productForm.addEventListener('submit', function(e) {
-        e.preventDefault();
-
-        const productData = {
-            name: document.getElementById('productName').value,
-            weight: parseFloat(document.getElementById('productWeight').value),
-            costPrice: parseFloat(document.getElementById('productCostPrice').value),
-            sellingPrice: parseFloat(document.getElementById('productSellingPrice').value),
-            stockQuantity: parseInt(document.getElementById('productStock').value),
-            category: {
-                id: parseInt(document.getElementById('productCategory').value)
-            }
-        };
-
-        fetch('http://localhost:8081/api/products', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(productData)
-        })
-            .then(response => {
-                if (!response.ok) throw new Error('Failed to add product');
-                return response.json();
-            })
-            .then(data => {
-                alert('Product added successfully!');
-                productForm.reset();
-                loadProducts();
-                loadDashboardAnalytics();
-            })
-            .catch(error => {
-                console.error('Error:', error);
-                alert('Error adding product.');
-            });
-    });
-
-// Handle Edit Product Form
-    document.getElementById('editProductForm').addEventListener('submit', function (e) {
-        e.preventDefault();
-
-        const id = document.getElementById('editProductId').value;
-        const updatedProduct = {
-            name: document.getElementById('editProductName').value,
-            weight: parseFloat(document.getElementById('editProductWeight').value),
-            costPrice: parseFloat(document.getElementById('editProductCostPrice').value),
-            sellingPrice: parseFloat(document.getElementById('editProductSellingPrice').value),
-            stockQuantity: parseInt(document.getElementById('editProductStockQuantity').value),
-            category: {
-                id: parseInt(document.getElementById('editProductCategory').value)
-            }
-        };
-
-        fetch(`http://localhost:8081/api/products/${id}`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(updatedProduct)
-        })
-            .then(response => {
-                if (!response.ok) throw new Error('Failed to update product');
-                return response.json();
-            })
-            .then(data => {
-                alert("Product updated successfully!");
-                const modalElement = document.getElementById('editProductModal');
-                const modalInstance = bootstrap.Modal.getInstance(modalElement);
-                modalInstance.hide();
-                loadProducts();
-                loadDashboardAnalytics();
-            })
-            .catch(error => {
-                console.error('Error updating product:', error);
-                alert("Failed to update product.");
-            });
-    });
+document.addEventListener("DOMContentLoaded", () => {
+    refreshDashboard();
 });
 
-// Load All Products
-function loadProducts() {
-    fetch('http://localhost:8081/api/products')
-        .then(response => response.json())
-        .then(products => {
-            const productListDiv = document.getElementById('productList');
-            productListDiv.innerHTML = '';
-
-            if (products.length === 0) {
-                productListDiv.innerHTML = '<p class="text-muted">No products available at the moment.</p>';
-                return;
-            }
-
-            products.forEach(product => {
-                let stockAlertClass = product.stockQuantity <= 5 ? 'border border-danger bg-danger bg-opacity-10' : '';
-                let stockBadgeClass = product.stockQuantity <= 5 ? 'bg-danger' : 'bg-info text-dark';
-                let categoryName = product.category ? product.category.name : 'Uncategorized';
-                let categoryId = product.category ? product.category.id : '';
-
-                const productCard = `
-<div class="col-md-4 mb-4 product-card-item" data-category-id="${categoryId}">
-<div class="card shadow-sm ${stockAlertClass} h-100 rounded-3">
-<div class="card-body">
-<h5 class="card-title text-primary fw-bold">${product.name}</h5>
-<p class="card-text text-muted mb-1">Category: <span class="badge bg-secondary">${categoryName}</span></p>
-<p class="card-text text-muted mb-1">Weight: ${product.weight}</p>
-<p class="card-text text-danger mb-1 small">Cost: Rs. ${product.costPrice}</p>
-<h6 class="text-success fw-bold mt-1">Selling: Rs. ${product.sellingPrice}</h6>
-<span class="badge ${stockBadgeClass} mt-2">Stock: ${product.stockQuantity} ${product.stockQuantity <= 5 ? '(Low Stock!)' : ''}</span>
-
-<div class="mt-3 d-flex gap-2">
-<button class="btn btn-warning btn-sm fw-bold w-50" onclick="openEditModal(${product.id}, '${product.name}', ${product.weight}, ${product.costPrice}, ${product.sellingPrice}, ${product.stockQuantity}, ${categoryId})">Edit</button>
-<button class="btn btn-danger btn-sm fw-bold w-50" onclick="deleteProduct(${product.id})">Delete</button>
-</div>
-<div class="mt-2">
-<button class="btn btn-outline-success btn-sm w-100 fw-bold" onclick="quickAddStock(${product.id}, '${product.name}', ${product.weight}, ${product.costPrice}, ${product.sellingPrice}, ${product.stockQuantity})">➕ Quick Add Stock</button>
-</div>
-</div>
-</div>
-</div>
-`;
-                productListDiv.innerHTML += productCard;
-            });
-        })
-        .catch(error => {
-            console.error('Error fetching products:', error);
-        });
+function refreshDashboard() {
+    loadCategories();
+    loadProducts();
+    loadOrderHistory();
 }
 
-// Load Categories into Dropdowns
 function loadCategories() {
-    fetch('http://localhost:8081/api/categories')
-        .then(response => response.json())
+    fetch(`${API_BASE}/categories`)
+        .then(res => res.json())
         .then(categories => {
-            const categorySelect = document.getElementById('productCategory');
-            const editCategorySelect = document.getElementById('editProductCategory');
-            const filterCategorySelect = document.getElementById('filterCategorySelect');
-
-            if (categorySelect && editCategorySelect && filterCategorySelect) {
-                categorySelect.innerHTML = '<option value="">Select Category</option>';
-                editCategorySelect.innerHTML = '<option value="">Select Category</option>';
-                filterCategorySelect.innerHTML = '<option value="">All Categories (සියලුම වර්ග)</option>';
-
-                categories.forEach(category => {
-                    const option = `<option value="${category.id}">${category.name}</option>`;
-                    categorySelect.innerHTML += option;
-                    editCategorySelect.innerHTML += option;
-                    filterCategorySelect.innerHTML += option;
-                });
-            }
-        })
-        .catch(error => console.error('Error loading categories:', error));
+            ['productCategory', 'editProductCategory'].forEach(id => {
+                const select = document.getElementById(id);
+                if (!select) return;
+                select.innerHTML = '<option value="">-- Select Category --</option>';
+                categories.forEach(cat => select.innerHTML += `<option value="${cat.id}">${cat.name}</option>`);
+            });
+        }).catch(err => console.error('Error loading categories:', err));
 }
 
-// Filter Products by Search Input & Category Dropdown
-function filterProducts() {
-    const searchInput = document.getElementById('searchInput').value.toLowerCase();
-    const selectedCategoryId = document.getElementById('filterCategorySelect').value;
-    const productCards = document.querySelectorAll('.product-card-item');
+function saveCategory() {
+    const input = document.getElementById('newCategoryName');
+    const name = input ? input.value.trim() : '';
+    if (!name) { alert("Enter category name!"); return; }
 
-    productCards.forEach(card => {
-        const titleElement = card.querySelector('.card-title');
-        const productName = titleElement ? titleElement.textContent.toLowerCase() : '';
-        const cardCategoryId = card.getAttribute('data-category-id');
+    fetch(`${API_BASE}/categories`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name })
+    }).then(() => {
+        alert("Category added!");
+        input.value = '';
+        loadCategories();
+    }).catch(err => console.error('Error saving category:', err));
+}
 
-        const matchesSearch = productName.includes(searchInput);
-        const matchesCategory = selectedCategoryId === "" || cardCategoryId === selectedCategoryId;
+function loadProducts() {
+    fetch(`${API_BASE}/products`)
+        .then(res => res.json())
+        .then(products => {
+            allProducts = products || [];
+            renderProducts(allProducts);
+        }).catch(err => console.error('Error loading products:', err));
+}
 
-        if (matchesSearch && matchesCategory) {
-            card.style.display = 'block';
-        } else {
-            card.style.display = 'none';
-        }
+function renderProducts(products) {
+    const tbody = document.getElementById('productTableBody');
+    if (!tbody) return;
+    tbody.innerHTML = products.length === 0 ? '<tr><td colspan="8" class="text-center">No products found.</td></tr>' : '';
+
+    products.forEach(prod => {
+        const stock = prod.stockQuantity ?? 0;
+        const isLowStock = stock <= 5;
+        const categoryName = prod.category?.name || 'Uncategorized';
+        const categoryId = prod.category?.id || '';
+        const weight = prod.weight ?? 0;
+
+        tbody.innerHTML += `
+<tr class="${isLowStock ? 'table-danger' : ''}">
+<td class="fw-bold">#${prod.id}</td>
+<td>${prod.name} ${isLowStock ? '<span class="badge bg-danger">🚨 Low Stock!</span>' : ''}</td>
+<td>${categoryName}</td>
+<td>${weight}</td>
+<td>Rs. ${Number(prod.buyingPrice || 0).toFixed(2)}</td>
+<td class="text-success fw-bold">Rs. ${Number(prod.sellingPrice || 0).toFixed(2)}</td>
+<td><span class="badge ${isLowStock ? 'bg-danger' : 'bg-info text-dark'}">${stock}</span></td>
+<td>
+<button class="btn btn-sm btn-outline-warning" onclick="openEditModal(${prod.id}, '${escapeQuotes(prod.name)}', ${weight}, ${prod.buyingPrice}, ${prod.sellingPrice}, ${stock}, '${categoryId}')">✏️ Edit</button>
+<button class="btn btn-sm btn-outline-danger" onclick="deleteProduct(${prod.id})">🗑️ Delete</button>
+</td>
+</tr>
+`;
     });
 }
 
-// Open Edit Modal
-function openEditModal(id, name, weight, costPrice, sellingPrice, stockQuantity, categoryId) {
-    document.getElementById('editProductId').value = id;
-    document.getElementById('editProductName').value = name;
-    document.getElementById('editProductWeight').value = weight;
-    document.getElementById('editProductCostPrice').value = costPrice;
-    document.getElementById('editProductSellingPrice').value = sellingPrice;
-    document.getElementById('editProductStockQuantity').value = stockQuantity;
+function saveProduct() {
+    const name = document.getElementById('productName').value.trim();
+    const categoryId = document.getElementById('productCategory').value;
+    const weight = parseFloat(document.getElementById('productWeight').value);
+    const buyingPrice = parseFloat(document.getElementById('buyingPrice').value);
+    const sellingPrice = parseFloat(document.getElementById('sellingPrice').value);
+    const stockQuantity = parseInt(document.getElementById('stockQuantity').value, 10);
 
-    if (categoryId) {
-        document.getElementById('editProductCategory').value = categoryId;
-    }
-
-    const editModal = new bootstrap.Modal(document.getElementById('editProductModal'));
-    editModal.show();
-}
-
-// Delete Product
-function deleteProduct(id) {
-    if (confirm("Are you sure you want to delete this product?")) {
-        fetch(`http://localhost:8081/api/products/${id}`, {
-            method: 'DELETE'
-        })
-            .then(response => {
-                if (response.ok) {
-                    alert("Product deleted successfully!");
-                    loadProducts();
-                    loadDashboardAnalytics();
-                } else {
-                    alert("Failed to delete product.");
-                }
-            })
-            .catch(error => {
-                console.error('Error deleting product:', error);
-            });
-    }
-}
-
-// Quick Stock Update Function
-function quickAddStock(id, currentName, currentWeight, currentCost, currentSelling, currentStock) {
-    const qtyToAdd = prompt(`Enter quantity to add to stock for "${currentName}":`, "10");
-    if (qtyToAdd !== null && !isNaN(qtyToAdd) && qtyToAdd.trim() !== "") {
-        const updatedStock = currentStock + parseInt(qtyToAdd);
-
-        const updatedProduct = {
-            name: currentName,
-            weight: currentWeight,
-            costPrice: currentCost,
-            sellingPrice: currentSelling,
-            stockQuantity: updatedStock
-        };
-
-        fetch(`http://localhost:8081/api/products/${id}`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(updatedProduct)
-        })
-            .then(response => {
-                if (!response.ok) throw new Error('Failed to update stock');
-                return response.json();
-            })
-            .then(data => {
-                alert(`Stock updated successfully! New stock: ${updatedStock}`);
-                loadProducts();
-                loadDashboardAnalytics();
-            })
-            .catch(error => {
-                console.error('Error updating stock:', error);
-                alert("Failed to update stock.");
-            });
-    }
-}
-
-// Load Analytics Data
-function loadDashboardAnalytics() {
-    fetch('http://localhost:8081/api/orders')
-        .then(response => response.json())
-        .then(orders => {
-            const totalOrders = orders.length;
-            document.getElementById('totalOrdersCount').innerText = totalOrders;
-
-            let revenue = 0;
-            let profit = 0;
-
-            orders.forEach(order => {
-                revenue += order.totalPrice;
-                profit += order.totalProfit;
-            });
-
-            document.getElementById('totalRevenueAmount').innerText = revenue.toFixed(2);
-            document.getElementById('totalProfitAmount').innerText = profit.toFixed(2);
-        })
-        .catch(error => console.error('Error loading analytics:', error));
-}
-
-// Load Order History Table
-function loadOrderHistory() {
-    fetch('http://localhost:8081/api/orders')
-        .then(response => response.json())
-        .then(orders => {
-            const orderTableBody = document.getElementById('orderTableBody');
-            if (!orderTableBody) return;
-
-            orderTableBody.innerHTML = '';
-
-            if (orders.length === 0) {
-                orderTableBody.innerHTML = '<tr><td colspan="4" class="text-center text-muted">No orders found.</td></tr>';
-                return;
-            }
-
-            orders.forEach(order => {
-                const orderRow = `
-<tr>
-<td>#${order.id}</td>
-<td class="fw-bold text-success">Rs. ${order.totalPrice.toFixed(2)}</td>
-<td class="fw-bold text-primary">Rs. ${order.totalProfit.toFixed(2)}</td>
-<td><span class="badge bg-success">Completed</span></td>
-</tr>
-`;
-                orderTableBody.innerHTML += orderRow;
-            });
-        })
-        .catch(error => console.error('Error loading orders:', error));
-}
-
-// Load Monthly Analytics Data
-function loadMonthlyAnalytics() {
-    fetch('http://localhost:8081/api/orders')
-        .then(response => response.json())
-        .then(orders => {
-            let monthlyRevenue = 0;
-            let monthlyCost = 0;
-            let monthlyProfit = 0;
-
-// වර්තමාන මාසය සහ අවුරුද්ද ලබා ගැනීම (လက်ရှိ თვე/வருடம்)
-            const currentDate = new Date();
-            const currentMonth = currentDate.getMonth(); // 0 - 11
-            const currentYear = currentDate.getFullYear();
-
-            orders.forEach(order => {
-// order එකේ දිනය ඇතැයි ধরে ගනිමු (order.date හෝ order.createdAt වැනි field එකක් තිබේ නම්)
-// දැනට සියලුම orders වර්තමාන මාසයට අදාළ යැයි සලකා හෝ date field එක පරීක්ෂා කර ගණනය කළ හැක.
-// උදාහරණයක් ලෙස order එකේ date එක තිබේ නම්:
-                /*
-                if (order.date) {
-                const orderDate = new Date(order.date);
-                if (orderDate.getMonth() === currentMonth && orderDate.getFullYear() === currentYear) {
-                monthlyRevenue += order.totalPrice;
-                monthlyProfit += order.totalProfit;
-                monthlyCost += (order.totalPrice - order.totalProfit);
-                }
-                }
-                */
-
-// දැනට සියලුම ඇණවුම් එකතු කර පෙන්වීමට (Backend එකේ date field එකක් නැති නම් මෙලෙස පෙන්විය හැක):
-                monthlyRevenue += order.totalPrice;
-                monthlyProfit += order.totalProfit;
-                monthlyCost += (order.totalPrice - order.totalProfit);
-            });
-
-            document.getElementById('monthlyRevenueAmount').innerText = 'Rs. ' + monthlyRevenue.toFixed(2);
-            document.getElementById('monthlyCostAmount').innerText = 'Rs. ' + monthlyCost.toFixed(2);
-            document.getElementById('monthlyProfitAmount').innerText = 'Rs. ' + monthlyProfit.toFixed(2);
-        })
-        .catch(error => console.error('Error loading monthly analytics:', error));
-}
-
-// Save New Category
-function saveCategory() {
-    const name = document.getElementById('newCategoryName').value.trim();
-    if (!name) {
-        alert("Please enter a category name!");
+    if (!name || !categoryId || isNaN(weight) || isNaN(buyingPrice) || isNaN(sellingPrice) || isNaN(stockQuantity)) {
+        alert("Fill all fields properly!");
         return;
     }
 
-    fetch('http://localhost:8081/api/categories', {
+    const payload = { name, weight, buyingPrice, sellingPrice, stockQuantity, category: { id: Number(categoryId) } };
+
+    fetch(`${API_BASE}/products`, {
         method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({name: name})
-    })
-        .then(response => {
-            if (!response.ok) throw new Error('Failed to save category');
-            return response.json();
-        })
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+    }).then(() => {
+        alert("Product added successfully!");
+        document.getElementById('productForm').reset();
+        loadProducts();
+    }).catch(err => console.error('Error saving product:', err));
 }
 
+function openEditModal(id, name, weight, buyingPrice, sellingPrice, stockQuantity, categoryId) {
+    document.getElementById('editProductId').value = id;
+    document.getElementById('editProductName').value = name;
+    document.getElementById('editProductWeight').value = weight;
+    document.getElementById('editBuyingPrice').value = buyingPrice;
+    document.getElementById('editSellingPrice').value = sellingPrice;
+    document.getElementById('editStockQuantity').value = stockQuantity;
+    const catSelect = document.getElementById('editProductCategory');
+    if (catSelect) catSelect.value = categoryId;
+    new bootstrap.Modal(document.getElementById('editProductModal')).show();
+}
+
+function updateProduct() {
+    const id = document.getElementById('editProductId').value;
+    const payload = {
+        name: document.getElementById('editProductName').value.trim(),
+        weight: parseFloat(document.getElementById('editProductWeight').value),
+        buyingPrice: parseFloat(document.getElementById('editBuyingPrice').value),
+        sellingPrice: parseFloat(document.getElementById('editSellingPrice').value),
+        stockQuantity: parseInt(document.getElementById('editStockQuantity').value, 10),
+        category: { id: Number(document.getElementById('editProductCategory').value) }
+    };
+
+    fetch(`${API_BASE}/products/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+    }).then(() => {
+        alert("Product updated!");
+        bootstrap.Modal.getInstance(document.getElementById('editProductModal')).hide();
+        loadProducts();
+    }).catch(err => console.error('Error updating product:', err));
+}
+
+function deleteProduct(productId) {
+    if (!confirm("Delete this product?")) return;
+    fetch(`${API_BASE}/products/${productId}`, { method: 'DELETE' })
+        .then(() => loadProducts())
+        .catch(err => console.error('Error deleting product:', err));
+}
+
+function loadOrderHistory() {
+    fetch(`${API_BASE}/orders`)
+        .then(res => res.json())
+        .then(orders => {
+            allOrders = (orders || []).sort((a, b) => b.id - a.id);
+            updateDailyFinancials(allOrders);
+            renderOrderHistory(allOrders);
+        }).catch(err => console.error('Error loading orders:', err));
+}
+
+function updateDailyFinancials(orders) {
+    const todayStr = new Date().toISOString().split('T')[0];
+    let dailyRevenue = 0;
+    let dailyProfit = 0;
+    let dailyCost = 0;
+
+    orders.forEach(o => {
+        const orderDateStr = o.orderDate ? new Date(o.orderDate).toISOString().split('T')[0] : '';
+        if (orderDateStr === todayStr) {
+            dailyRevenue += Number(o.totalPrice || 0);
+            dailyProfit += Number(o.totalProfit || 0);
+            dailyCost += Number(o.totalCost || 0);
+        }
+    });
+
+    document.getElementById('totalOrdersCount').innerText = orders.length;
+    document.getElementById('dailyRevenueAmount').innerText = `Rs. ${dailyRevenue.toFixed(2)}`;
+    document.getElementById('dailyProfitAmount').innerText = `Rs. ${dailyProfit.toFixed(2)}`;
+    document.getElementById('dailyCostAmount').innerText = `Rs. ${dailyCost.toFixed(2)}`;
+}
+
+function renderOrderHistory(orders) {
+    const tbody = document.getElementById('orderHistoryTableBody');
+    if (!tbody) return;
+    tbody.innerHTML = orders.length === 0 ? '<tr><td colspan="6" class="text-center">No orders found.</td></tr>' : '';
+
+    orders.forEach(order => {
+        const formattedDate = order.orderDate ? new Date(order.orderDate).toLocaleString() : 'N/A';
+        tbody.innerHTML += `
+<tr>
+<td class="fw-bold">#${order.id}</td>
+<td>${order.customerName || 'Walk-in Customer'}</td>
+<td>${formattedDate}</td>
+<td class="text-success fw-bold">Rs. ${Number(order.totalPrice || 0).toFixed(2)}</td>
+<td class="text-primary fw-bold">Rs. ${Number(order.totalProfit || 0).toFixed(2)}</td>
+<td><button class="btn btn-sm btn-outline-primary" onclick="viewOrderDetails(${order.id})">👁️ View Bill</button></td>
+</tr>
+`;
+    });
+}
+
+function filterOrders() {
+    const query = (document.getElementById('orderSearchInput').value || '').toLowerCase().trim();
+    const filtered = allOrders.filter(o => String(o.id).includes(query) || (o.customerName || '').toLowerCase().includes(query));
+    renderOrderHistory(filtered);
+}
+
+function viewOrderDetails(orderId) {
+    const order = allOrders.find(o => o.id === orderId);
+    if (!order) return;
+
+    const formattedDate = order.orderDate ? new Date(order.orderDate).toLocaleString() : 'N/A';
+
+    let itemsHtml = '<ul class="list-group mb-3">';
+    if (order.orderItems && order.orderItems.length > 0) {
+        order.orderItems.forEach(item => {
+            itemsHtml += `<li class="list-group-item d-flex justify-content-between">
+<span>${item.productName || 'Product'} (x${item.quantity})</span>
+<span>Rs. ${Number(item.subtotal || 0).toFixed(2)}</span>
+</li>`;
+        });
+    } else {
+        itemsHtml += `<li class="list-group-item">No item details recorded.</li>`;
+    }
+    itemsHtml += '</ul>';
+
+    document.getElementById('orderModalBody').innerHTML = `
+<div class="border p-3 rounded bg-light">
+<h5 class="text-center fw-bold mb-3">BILL COPY</h5>
+<p class="mb-1"><strong>Order ID:</strong> #${order.id}</p>
+<p class="mb-1"><strong>Customer:</strong> ${order.customerName || 'Walk-in Customer'}</p>
+<p class="mb-3"><strong>Date & Time:</strong> ${formattedDate}</p>
+<hr>
+<p class="fw-bold">Items Purchased:</p>
+${itemsHtml}
+<hr>
+<div class="text-end">
+<p class="mb-1 text-secondary">Total Cost: Rs. ${Number(order.totalCost || 0).toFixed(2)}</p>
+<p class="mb-1 text-primary">Total Profit: Rs. ${Number(order.totalProfit || 0).toFixed(2)}</p>
+<h4 class="text-success fw-bold">Grand Total: Rs. ${Number(order.totalPrice || 0).toFixed(2)}</h4>
+</div>
+</div>
+`;
+
+    new bootstrap.Modal(document.getElementById('orderDetailsModal')).show();
+}
+
+function escapeQuotes(str) {
+    return String(str || '').replace(/'/g, "\\'");
+}
