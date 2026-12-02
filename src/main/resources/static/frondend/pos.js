@@ -51,6 +51,31 @@ function filterPosProducts() {
     const filtered = products.filter(p => p.name.toLowerCase().includes(query));
     renderPosGrid(filtered);
 }
+document.addEventListener("DOMContentLoaded", function () {
+    const searchInput = document.getElementById("posSearchInput");
+    if (searchInput) {
+        searchInput.addEventListener("keydown", function (e) {
+            if (e.key === "Enter") {
+                e.preventDefault();
+                const code = searchInput.value.trim().toLowerCase();
+                if (!code) return;
+
+                const match = products.find(p =>
+                    (p.itemCode && String(p.itemCode).toLowerCase() === code) ||
+                    String(p.id) === code
+                );
+
+                if (match) {
+                    addToCart(match.id);
+                    searchInput.value = "";
+                    filterPosProducts();
+                } else {
+                    alert("Item code / Barcode හමුවුණේ නැහැ!");
+                }
+            }
+        });
+    }
+});
 
 function addToCart(productId) {
     const product = products.find(p => p.id === productId);

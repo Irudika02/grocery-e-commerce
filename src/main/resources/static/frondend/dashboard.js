@@ -82,6 +82,7 @@ function renderProducts(products) {
 
 function saveProduct() {
     const name = document.getElementById('productName').value.trim();
+    const itemCode = document.getElementById('productItemCode') ? document.getElementById('productItemCode').value.trim() : '';
     const categoryId = document.getElementById('productCategory').value;
     const weight = parseFloat(document.getElementById('productWeight').value);
     const buyingPrice = parseFloat(document.getElementById('buyingPrice').value);
@@ -93,18 +94,25 @@ function saveProduct() {
         return;
     }
 
-    const payload = { name, weight, buyingPrice, sellingPrice, stockQuantity, category: { id: Number(categoryId) } };
+    const payload = { name, itemCode, weight, buyingPrice,costPrice:buyingPrice, sellingPrice, stockQuantity, category: { id: Number(categoryId) } };
 
     fetch(`${API_BASE}/products`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
+    }).then(res => {
+        if (!res.ok) throw new Error("Failed to save product: " + res.status);
+        return res.json();
     }).then(() => {
         alert("Product added successfully!");
         document.getElementById('productForm').reset();
         loadProducts();
-    }).catch(err => console.error('Error saving product:', err));
+    }).catch(err => {
+        console.error('Error saving product:', err);
+        alert("Error saving product! Console බලන්න.");
+    });
 }
+
 
 function openEditModal(id, name, weight, buyingPrice, sellingPrice, stockQuantity, categoryId) {
     document.getElementById('editProductId').value = id;

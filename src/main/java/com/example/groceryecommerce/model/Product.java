@@ -11,6 +11,7 @@ public class Product {
     private Long id;
 
     private String name;
+    private String itemCode;
     private double weight;
     private double costPrice;
     private double sellingPrice;
@@ -39,6 +40,9 @@ public class Product {
         this.stockQuantity = stockQuantity;
     }
 
+    public String getItemCode() {return itemCode;}
+    public void setItemCode(String itemCode){this.itemCode=itemCode;}
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
@@ -50,6 +54,10 @@ public class Product {
 
     public double getCostPrice() { return costPrice; }
     public void setCostPrice(double costPrice) { this.costPrice = costPrice; }
+
+    public void setBuyingPrice(double buyingPrice){
+        this.costPrice=buyingPrice;
+    }
 
     public double getSellingPrice() { return sellingPrice; }
     public void setSellingPrice(double sellingPrice) { this.sellingPrice = sellingPrice; }
