@@ -56,6 +56,7 @@ document.addEventListener("DOMContentLoaded", function () {
     if (searchInput) {
         searchInput.addEventListener("keydown", function (e) {
             if (e.key === "Enter") {
+                console.log("key pressed:",e.key);
                 e.preventDefault();
                 const code = searchInput.value.trim().toLowerCase();
                 if (!code) return;
